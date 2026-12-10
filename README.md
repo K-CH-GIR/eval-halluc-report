@@ -24,8 +24,8 @@
 
 | 文件 | 说明 |
 |---|---|
-| `report.md` | 评测报告。正文为待评文章原文，下方 `<details>` 折叠块给出复现快照与 G1–G7 判定依据。 |
-| `make_github_report.py` | 报告生成脚本，仅依赖 Python 标准库，UTF-8 读写。 |
+| `report.md` | 评测报告。正文为待评文章原文，末尾 `<details>` 折叠块给出复现快照（全量）与 G1–G7 门禁明细（三列表格）。 |
+| `make_github_report.py` | 报告生成脚本，仅依赖 Python 标准库，UTF-8 读写；折叠块内容由脚本生成，非手改。 |
 
 ## 复现
 
@@ -35,7 +35,9 @@ python make_github_report.py 高速\高速.txt
 
 默认输出 `高速/report/report.md`（父目录不存在会自动创建），成功后终端打印 `已生成 GitHub 报告：…`。
 
-脚本头部只有 4 个可改变量：`assert_total` / `assert_pass` / `faithful_rate` / `low_conf`，其余内容（含折叠块正文）逐字固定，便于横向对比不同批次的报告结构。
+脚本头部只有 6 个可改变量：`assert_total` / `assert_pass` / `faithful_rate` / `low_conf` / `ARTICLE`（被测文章标识）/ `VECTOR_STATUS`（向量检索入库状态），其余内容（含折叠块正文、G1–G7 三列表格）逐字固定，便于横向对比不同批次的报告结构。
+
+末尾折叠块分两节：**一、复现快照（全量）**——环境指纹（引擎 sha16 / 模型版本 / 依赖版本）、输入（被测文章及 sha256 / 向量检索入库状态）、执行（断言统计 / 置信度）、输出（报告生成时间 / 脚本版本）；**二、G1-G7 门禁明细**——门禁 / 校验内容 / 参考标准三列表格。
 
 ## 说明
 
