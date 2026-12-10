@@ -7,14 +7,9 @@
 不传参数时读默认文章；同时产出两份文件（父目录不存在会自动创建）：
 
     高速\\report\\report.md  —— 正文为被测文章原文 + 末尾折叠块
-    高速\\report\\run.md     —— 正文为 高速\\run.log 全文 + 同一个折叠块
+    高速\\report\\run.md     —— 高速\\run.log 的逐字副本，不加任何内容
 
-两份文件的折叠块内容一致但排版不同，各按各自文件的既有风格：
-
-    report.md —— 三列表格（分组/项目/值、门禁/校验内容/参考标准）
-    run.md    —— 与 run.log 同款的纯文本行（无表格），行尾硬换行
-
-折叠块不使用代码围栏，GitHub 原生渲染。折叠块固定三大板块：
+report.md 的折叠块不使用代码围栏，GitHub 原生渲染，固定三大板块：
 
     一、复现快照（环境 / 输入 / 输出，三列表格）
     二、G1-G7 门禁明细（结果汇总 + 三列表格）
@@ -25,6 +20,7 @@
 
 from __future__ import annotations
 
+import shutil
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -173,57 +169,10 @@ def build_details(now: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def build_details_plain(now: str) -> str:
-    """run.md 专用折叠块：与 run.log 同款纯文本行，不含 Markdown 表格。
-
-    每行行尾补两个空格（硬换行），保证 GitHub 渲染时逐行独立，不被合并成一段。
-    """
-    rows = [
-        "【复现快照】",
-        "引擎：sha16 {0}".format(ENGINE_SHA16),
-        "模型版本：{0}".format(MODEL_DESC),
-        "依赖版本：{0}".format(DEPS_DESC),
-        "被测文章：{0}（sha256 {1}…）".format(ARTICLE, ARTICLE_SHA256[:16]),
-        "向量检索入库状态：{0}".format(VECTOR_STATUS),
-        "报告生成时间：{0}".format(now),
-        "脚本版本：make_github_report.py v{0}".format(SCRIPT_VERSION),
-        "【门禁汇总】",
-        "断言 {0}/{1} 通过 | 忠实率 {2} | 低置信 {3} 条".format(
-            assert_pass, assert_total, faithful_rate, low_conf
-        ),
-        "【G1-G7 门禁明细】",
-        "门禁 | 校验内容 | 参考标准",
-    ]
-    for gate, what, standard in G1_G7_ROWS:
-        rows.append("{0} | {1} | {2}".format(gate, what, standard))
-    rows.append("【低置信错例明细（{0} 条）】".format(len(LOW_CONF_ITEMS)))
-    rows.append("步骤 | 得分 | 声明 | 复核原因")
-    if LOW_CONF_ITEMS:
-        for step, score, claim, reason in LOW_CONF_ITEMS:
-            rows.append("{0} | {1} | {2} | {3}".format(step, score, claim, reason))
-    else:
-        rows.append("— | — | 本次无低置信项 | 占位行，保持结构完整")
-    rows.append("【结论】门禁全 PASS → 平台复现成功，本次文章结果可信。")
-
-    lines = [
-        "<details>",
-        "<summary>点击展开：复现快照 &amp; G1-G7 门禁明细 &amp; 低置信错例（含参考标准）</summary>",
-    ]
-    lines += [r + "  " for r in rows]
-    lines.append("</details>")
-    return "\n".join(lines) + "\n"
-
-
 def build_markdown(raw: str, now: str) -> str:
     """一级标题 + 正文（逐字不改）+ 末尾折叠块（不在代码围栏内）。"""
     body = _normalize(raw).rstrip("\n")
     return TITLE + "\n\n" + body + "\n\n" + build_details(now)
-
-
-def build_run_markdown(raw: str, now: str) -> str:
-    """run.md：run.log 全文（逐字不改，不加自造标题）+ 同款纯文本折叠块（无表格）。"""
-    body = _normalize(raw).rstrip("\n")
-    return body + "\n\n" + build_details_plain(now)
 
 
 def _write(path: Path, text: str) -> None:
@@ -256,11 +205,9 @@ def main(argv: list[str] | None = None) -> int:
     run_log = Path(RUN_LOG_INPUT)
     if run_log.is_file():
         run_out = Path(RUN_MD_OUTPUT)
-        _write(
-            run_out,
-            build_run_markdown(run_log.read_text(encoding="utf-8", errors="replace"), now),
-        )
-        print("已生成可展开日志：{0}".format(run_out))
+        run_out.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(run_log, run_out)
+        print("已生成日志副本：{0}".format(run_out))
     else:
         print("[跳过] 未找到 run.log：{0}".format(run_log))
 
