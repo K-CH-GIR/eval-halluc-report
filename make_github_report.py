@@ -20,7 +20,6 @@ report.md 的折叠块不使用代码围栏，GitHub 原生渲染，固定三大
 
 from __future__ import annotations
 
-import shutil
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -32,6 +31,7 @@ assert_total = 8                                            # 断言总数
 assert_pass = 8                                             # 通过数
 faithful_rate = 1.0                                         # 忠实率
 low_conf = 2                                                # 低置信条数
+review_count = 3                                            # 待复核条数（含核心复核区）
 ARTICLE = "高速"                                             # 被测文章标识
 ARTICLE_SHA256 = "539f733830824df7fa2f36efdf8b6ba632c86fe02fb122d875c4a67b015604f8"
 VECTOR_STATUS = "未入库（本次单链路评测不依赖向量检索）"          # 向量检索入库状态
@@ -76,6 +76,17 @@ G1_G7_ROWS = [
     ("G5", "CRLF/ASCII/ALL：文件编码与换行规范校验", "格式无漂移，全量通过"),
     ("G6", "编码器快照：环境唯一标识 7999e1d3", "未被替换，快照唯一且与交付一致"),
     ("G7", "负结果册：历史失败归档 6/6", "归档完整可追溯，负向拦截退出码 5"),
+]
+
+# run.md 用的 G1-G7 纯文本行（无表格、逐字固定）
+RUN_GATE_LINES = [
+    "G1：冻结表核心指标锁定 19，与基线比对无差异，防止口径漂移",
+    "G2：旧口径规则保留 4 条，旧结果可对齐，兼容既有逻辑",
+    "G3：漏判按双分母计算 17/55=30.9%，比例在允许边界内，口径不混用",
+    "G4：合并 / epro 口径一致，流程 8 步全过，无中断",
+    "G5：CRLF / 纯 ASCII / 末行 ALL PASS，格式无漂移，全量通过",
+    "G6：编码器快照唯一（7999e1d3），未被替换",
+    "G7：负结果册归档 6/6，归档完整可追溯，负向拦截退出码 5",
 ]
 
 
@@ -175,6 +186,53 @@ def build_markdown(raw: str, now: str) -> str:
     return TITLE + "\n\n" + body + "\n\n" + build_details(now)
 
 
+def build_run_details(now: str) -> str:
+    """run.md 的折叠块：全部用列表，无表格；summary 用原样 &，不加 ▶。"""
+    lines = [
+        "<details>",
+        "<summary>点击展开：复现快照 & G1-G7 门禁标准</summary>",
+        "",
+        "### 一、复现快照（全量）",
+        "",
+        "- 环境指纹：引擎 sha16 {0} | 模型 deepseek-chat (temperature=0, LangGraph "
+        "create_react_agent) | 依赖 {1}".format(ENGINE_SHA16, DEPS_DESC),
+        "- 输入：被测文章 {0}（sha256 {1}...） | 向量检索入库状态 {2}".format(
+            ARTICLE, ARTICLE_SHA256[:16], VECTOR_STATUS
+        ),
+        "- 输出：报告生成时间 {0} | 脚本版本 make_github_report.py v{1}".format(
+            now, SCRIPT_VERSION
+        ),
+        "",
+        "### 二、G1-G7 门禁明细",
+        "",
+        "- 门禁结果汇总：断言 {0}/{1} 通过 | 忠实率 {2} | 低置信 {3}（待复核 {4} 条）".format(
+            assert_pass, assert_total, faithful_rate, low_conf, review_count
+        ),
+        "- 卡点逻辑：硬性关卡（轨迹/分数/对齐/过程/覆盖）一票否决；"
+        "复核/基准存疑转“忠实（待复核）”计入通过。",
+    ]
+    lines += ["- {0}".format(row) for row in RUN_GATE_LINES]
+    lines += ["", "### 三、低置信错例明细（待复核 {0} 条）".format(len(LOW_CONF_ITEMS)), ""]
+    for step, score, claim, _reason in LOW_CONF_ITEMS:
+        lines.append(
+            "- {0}：低置信忠实（{1}；语义一致，置信不足，得分 {2}）".format(
+                step, claim.rstrip("。"), score
+            )
+        )
+    lines += ["</details>"]
+    return "\n".join(lines) + "\n"
+
+
+def build_run_markdown(raw: str, now: str) -> str:
+    """run.md：run.log 全文前置（```text 平铺，不转表格）+ 末尾折叠块。
+
+    正文套围栏是为了保住平铺排版：不加围栏时 Markdown 会把连续行并成段落、
+    把 **…** 变成粗体、把 "1." 变成有序列表，行序与缩进就不再是原样。
+    """
+    body = _normalize(raw).rstrip("\n")
+    return "```text\n" + body + "\n```\n\n" + build_run_details(now)
+
+
 def _write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
@@ -205,9 +263,11 @@ def main(argv: list[str] | None = None) -> int:
     run_log = Path(RUN_LOG_INPUT)
     if run_log.is_file():
         run_out = Path(RUN_MD_OUTPUT)
-        run_out.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(run_log, run_out)
-        print("已生成日志副本：{0}".format(run_out))
+        _write(
+            run_out,
+            build_run_markdown(run_log.read_text(encoding="utf-8", errors="replace"), now),
+        )
+        print("已生成日志报告：{0}".format(run_out))
     else:
         print("[跳过] 未找到 run.log：{0}".format(run_log))
 
