@@ -7,7 +7,7 @@
 不传参数时读默认文章；同时产出两份文件（父目录不存在会自动创建）：
 
     高速\\report\\report.md  —— 正文为被测文章原文 + 末尾折叠块
-    高速\\report\\run.md     —— 正文为 高速\\run.log 原文 + 同一个折叠块
+    高速\\report\\run.md     —— 正文为 高速\\run.log 全文 + 同一个折叠块
 
 两份文件的折叠块由同一函数生成（内容逐字相同），避免两处文案漂移。
 折叠块不使用代码围栏，GitHub 原生渲染。折叠块固定三大板块：
@@ -60,8 +60,7 @@ DEFAULT_OUTPUT = Path("高速") / "report" / "report.md"
 RUN_LOG_INPUT = r"C:\deepseek_test\高速\run.log"
 RUN_MD_OUTPUT = Path("高速") / "report" / "run.md"
 TITLE = "# 评测报告"
-RUN_TITLE = "# 评测日志"
-SCRIPT_VERSION = "1.2.0"
+SCRIPT_VERSION = "1.1.0"
 
 ENGINE_SHA16 = "573792681e0efa78"
 MODEL_DESC = "deepseek-chat（temperature=0，LangGraph create_react_agent）"
@@ -177,9 +176,9 @@ def build_markdown(raw: str, now: str) -> str:
 
 
 def build_run_markdown(raw: str, now: str) -> str:
-    """run.md：日志原文（逐字不改）+ 与 report.md 完全相同的折叠块。"""
+    """run.md：run.log 全文（逐字不改，不加自造标题）+ 与 report.md 相同的折叠块。"""
     body = _normalize(raw).rstrip("\n")
-    return RUN_TITLE + "\n\n" + body + "\n\n" + build_details(now)
+    return body + "\n\n" + build_details(now)
 
 
 def _write(path: Path, text: str) -> None:
