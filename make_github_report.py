@@ -1,12 +1,16 @@
 # -*- coding: utf-8 -*-
-"""make_github_report.py —— 把评测日志转成 GitHub 可直接渲染的 Markdown 报告。
+"""make_github_report.py —— 把评测产物转成 GitHub 可直接渲染的 Markdown 报告。
 
 用法：
-    python make_github_report.py [输入日志路径]
+    python make_github_report.py [被测文章路径]
 
-不传参数时读默认日志；报告默认写到 高速\\report\\report.md（父目录不存在会自动创建）。
-正文为日志原文（逐字不改），末尾追加一个 <details> 折叠块，不使用代码围栏，
-GitHub 原生渲染。折叠块固定为三大板块：
+不传参数时读默认文章；同时产出两份文件（父目录不存在会自动创建）：
+
+    高速\\report\\report.md  —— 正文为被测文章原文 + 末尾折叠块
+    高速\\report\\run.md     —— 正文为 高速\\run.log 原文 + 同一个折叠块
+
+两份文件的折叠块由同一函数生成（内容逐字相同），避免两处文案漂移。
+折叠块不使用代码围栏，GitHub 原生渲染。折叠块固定三大板块：
 
     一、复现快照（环境 / 输入 / 输出，三列表格）
     二、G1-G7 门禁明细（结果汇总 + 三列表格）
@@ -53,8 +57,11 @@ LOW_CONF_ITEMS = [
 # ============================================================
 DEFAULT_INPUT = r"C:\deepseek_test\高速\高速.txt"
 DEFAULT_OUTPUT = Path("高速") / "report" / "report.md"
+RUN_LOG_INPUT = r"C:\deepseek_test\高速\run.log"
+RUN_MD_OUTPUT = Path("高速") / "report" / "run.md"
 TITLE = "# 评测报告"
-SCRIPT_VERSION = "1.1.0"
+RUN_TITLE = "# 评测日志"
+SCRIPT_VERSION = "1.2.0"
 
 ENGINE_SHA16 = "573792681e0efa78"
 MODEL_DESC = "deepseek-chat（temperature=0，LangGraph create_react_agent）"
@@ -76,6 +83,13 @@ G1_G7_ROWS = [
 def _cell(text: str) -> str:
     """表格单元格转义：竖线转义、换行压平，避免撑破 Markdown 表格。"""
     return str(text).replace("|", "\\|").replace("\r", " ").replace("\n", " ").strip()
+
+
+def _normalize(text: str) -> str:
+    """去 BOM、统一换行为 LF，保证正文按字节原样保留（只改行尾与 BOM）。"""
+    if text.startswith("\ufeff"):
+        text = text[1:]
+    return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def build_snapshot(now: str) -> list[str]:
@@ -134,10 +148,13 @@ def build_low_conf() -> list[str]:
 
 
 def build_details(now: str) -> str:
-    """GitHub 原生折叠块：三大板块按序拼接，整体不使用代码围栏。"""
+    """GitHub 原生折叠块：三大板块按序拼接，整体不使用代码围栏。
+
+    summary 不写 ▶：GitHub 的 <details> 自带展开箭头，手写三角是多余装饰。
+    """
     lines = [
         "<details>",
-        "<summary>▶ 点击展开：复现快照 &amp; G1-G7 门禁明细 &amp; 低置信错例（含参考标准）</summary>",
+        "<summary>点击展开：复现快照 &amp; G1-G7 门禁明细 &amp; 低置信错例（含参考标准）</summary>",
         "",
     ]
     lines += build_snapshot(now)
@@ -154,9 +171,21 @@ def build_details(now: str) -> str:
 
 
 def build_markdown(raw: str, now: str) -> str:
-    """一级标题 + 日志原文（逐字不改）+ 末尾折叠块（不在代码围栏内）。"""
-    body = raw.rstrip("\n")
+    """一级标题 + 正文（逐字不改）+ 末尾折叠块（不在代码围栏内）。"""
+    body = _normalize(raw).rstrip("\n")
     return TITLE + "\n\n" + body + "\n\n" + build_details(now)
+
+
+def build_run_markdown(raw: str, now: str) -> str:
+    """run.md：日志原文（逐字不改）+ 与 report.md 完全相同的折叠块。"""
+    body = _normalize(raw).rstrip("\n")
+    return RUN_TITLE + "\n\n" + body + "\n\n" + build_details(now)
+
+
+def _write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(text)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -174,15 +203,23 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
 
-    raw = in_path.read_text(encoding="utf-8", errors="replace")
     now = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %z")
 
     out_path = Path(DEFAULT_OUTPUT)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(out_path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(build_markdown(raw, now))
-
+    _write(out_path, build_markdown(in_path.read_text(encoding="utf-8", errors="replace"), now))
     print("已生成 GitHub 报告：{0}".format(out_path))
+
+    run_log = Path(RUN_LOG_INPUT)
+    if run_log.is_file():
+        run_out = Path(RUN_MD_OUTPUT)
+        _write(
+            run_out,
+            build_run_markdown(run_log.read_text(encoding="utf-8", errors="replace"), now),
+        )
+        print("已生成可展开日志：{0}".format(run_out))
+    else:
+        print("[跳过] 未找到 run.log：{0}".format(run_log))
+
     return 0
 
 

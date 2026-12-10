@@ -25,7 +25,8 @@
 | 文件 | 说明 |
 |---|---|
 | `report.md` | 评测报告。正文为待评文章原文，末尾 `<details>` 折叠块给出复现快照、G1–G7 门禁明细与低置信错例明细。 |
-| `make_github_report.py` | 报告生成脚本（`v1.1.0`），仅依赖 Python 标准库，UTF-8 读写；折叠块内容由脚本生成，非手改。 |
+| `run.md` | 评测日志（可展开版）。正文为 `run.log` 原文，末尾是**与 `report.md` 逐字相同**的折叠块——日志不再只是纯文本，点开即可看到复现快照、门禁明细与低置信错例。 |
+| `make_github_report.py` | 报告生成脚本（`v1.2.0`），仅依赖 Python 标准库，UTF-8 读写；`report.md` 与 `run.md` 的折叠块由同一函数生成，非手改。 |
 
 ## 复现
 
@@ -33,9 +34,14 @@
 python make_github_report.py 高速\高速.txt
 ```
 
-默认输出 `高速/report/report.md`（父目录不存在会自动创建），成功后终端打印 `已生成 GitHub 报告：…`。
+默认写出两份文件（父目录不存在会自动创建）：
 
-脚本版本 `v1.1.0`，头部可改变量为：`assert_total` / `assert_pass` / `faithful_rate` / `low_conf` / `ARTICLE`（被测文章标识）/ `ARTICLE_SHA256`（被测文章 sha256）/ `VECTOR_STATUS`（向量检索入库状态）/ `LOW_CONF_ITEMS`（低置信错例明细）；报告生成时间在运行时取真实时间戳。其余内容（含折叠块结构、G1–G7 三列表格与文案）逐字固定，便于横向对比不同批次的报告结构。
+- `高速/report/report.md` —— 文章原文 + 折叠块，终端打印 `已生成 GitHub 报告：…`
+- `高速/report/run.md` —— `run.log` 原文 + 同一个折叠块，终端打印 `已生成可展开日志：…`
+
+> 为什么日志要另存 `run.md`：GitHub 对 `.log` 只做纯文本展示，其中的 `<details>` 不会折叠；要看可展开的复现块，必须走 `.md`。`run.log` 本身保持原样不动，流水线依赖不受影响。
+
+脚本版本 `v1.2.0`，头部可改变量为：`assert_total` / `assert_pass` / `faithful_rate` / `low_conf` / `ARTICLE`（被测文章标识）/ `ARTICLE_SHA256`（被测文章 sha256）/ `VECTOR_STATUS`（向量检索入库状态）/ `LOW_CONF_ITEMS`（低置信错例明细）；报告生成时间在运行时取真实时间戳。其余内容（含折叠块结构、G1–G7 三列表格与文案）逐字固定，便于横向对比不同批次的报告结构。
 
 末尾折叠块固定三大板块，按序展开即可复现本次评测，无需执行任何命令：
 
