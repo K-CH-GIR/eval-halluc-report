@@ -25,7 +25,7 @@
 | 文件 | 说明 |
 |---|---|
 | `report.md` | 评测报告。正文为待评文章原文，末尾 `<details>` 折叠块给出复现快照、G1–G7 门禁明细与低置信错例明细。 |
-| `run.md` | 最终评测报告：`run.log` 全文前置（66 行平铺，不转表格），末尾接 `<details>` 折叠块（列表式，无表格）。 |
+| `run.md` | 最终评测报告：`run.log` 全文前置（66 行平铺，`|` 分隔原样，不转表格），紧接唯一一个 `<details>` 折叠块（板块一为三列表格，板块二、三为列表）。 |
 | `make_github_report.py` | 报告生成脚本（`v1.1.0`），仅依赖 Python 标准库，UTF-8 读写；折叠块由脚本生成，非手改。 |
 
 ## 复现
@@ -37,9 +37,9 @@ python make_github_report.py 高速\高速.txt
 默认写出两份文件（父目录不存在会自动创建）：
 
 - `高速/report/report.md` —— 文章原文 + 折叠块，终端打印 `已生成 GitHub 报告：…`
-- `高速/report/run.md` —— `run.log` 的逐字副本，终端打印 `已生成日志副本：…`
+- `高速/report/run.md` —— `run.log` 全文前置 + 折叠块，终端打印 `已生成日志报告：…`
 
-脚本版本 `v1.1.0`，头部可改变量为：`assert_total` / `assert_pass` / `faithful_rate` / `low_conf` / `ARTICLE`（被测文章标识）/ `ARTICLE_SHA256`（被测文章 sha256）/ `VECTOR_STATUS`（向量检索入库状态）/ `LOW_CONF_ITEMS`（低置信错例明细）；报告生成时间在运行时取真实时间戳。其余内容（含折叠块结构、G1–G7 三列表格与文案）逐字固定，便于横向对比不同批次的报告结构。
+脚本版本 `v1.1.0`，头部可改变量为：`assert_total` / `assert_pass` / `faithful_rate` / `low_conf` / `review_count` / `ARTICLE`（被测文章标识）/ `ARTICLE_SHA256`（被测文章 sha256）/ `VECTOR_STATUS`（向量检索入库状态）/ `report_time`（报告生成时间）/ `LOW_CONF_ITEMS`（低置信错例明细）。其余内容（折叠块结构、summary 文案、板块标题）逐字固定。
 
 末尾折叠块固定三大板块，按序展开即可复现本次评测，无需执行任何命令：
 
